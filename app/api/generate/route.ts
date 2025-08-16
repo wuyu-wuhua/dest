@@ -21,13 +21,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const apiKey = process.env.DEEPSEEK_API_KEY
-    const apiUrl = process.env.DEEPSEEK_API_URL
-    const model = process.env.DEEPSEEK_MODEL
+    const apiKey = process.env.DEEPSEEK_API_KEY || process.env.NEXT_PUBLIC_DEEPSEEK_API_KEY
+    const apiUrl = process.env.DEEPSEEK_API_URL || process.env.NEXT_PUBLIC_DEEPSEEK_API_URL || 'https://openrouter.ai/api/v1/chat/completions'
+    const model = process.env.DEEPSEEK_MODEL || process.env.NEXT_PUBLIC_DEEPSEEK_MODEL || 'deepseek/deepseek-chat'
 
-    if (!apiKey || !apiUrl || !model) {
+    if (!apiKey) {
+      console.error('API Key not found:', { apiKey: !!apiKey, apiUrl, model })
       return NextResponse.json(
-        { error: 'API配置错误' },
+        { error: 'API配置错误: 缺少API密钥' },
         { status: 500 }
       )
     }
