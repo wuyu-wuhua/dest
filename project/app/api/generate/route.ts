@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 interface GenerateRequest {
   inputText: string
   intensity: number
+  responseType: 'sweet' | 'argue'
 }
 
 interface GenerateResponse {
@@ -12,7 +13,7 @@ interface GenerateResponse {
 
 export async function POST(request: NextRequest) {
   try {
-    const { inputText, intensity }: GenerateRequest = await request.json()
+    const { inputText, intensity, responseType }: GenerateRequest = await request.json()
 
     if (!inputText?.trim()) {
       return NextResponse.json(
@@ -21,13 +22,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const apiKey = process.env.DEEPSEEK_API_KEY
-    const apiUrl = process.env.DEEPSEEK_API_URL
-    const model = process.env.DEEPSEEK_MODEL
-
-    if (!apiKey || !apiUrl || !model) {
+    if (!responseType || !['sweet', 'argue'].includes(responseType)) {
       return NextResponse.json(
-        { error: 'API配置错误' },
+        { error: '无效的回复类型' },
+        { status: 400 }
+      )
+    }
+
+    const apiKey = process.env.DEEPSEEK_API_KEY || process.env.NEXT_PUBLIC_DEEPSEEK_API_KEY
+    const apiUrl = process.env.DEEPSEEK_API_URL || process.env.NEXT_PUBLIC_DEEPSEEK_API_URL || 'https://openrouter.ai/api/v1/chat/completions'
+    const model = process.env.DEEPSEEK_MODEL || process.env.NEXT_PUBLIC_DEEPSEEK_MODEL || 'deepseek/deepseek-chat'
+
+    if (!apiKey) {
+      console.error('API Key not found:', { apiKey: !!apiKey, apiUrl, model })
+      return NextResponse.json(
+        { error: 'API配置错误: 缺少API密钥' },
         { status: 500 }
       )
     }
@@ -44,17 +53,16 @@ export async function POST(request: NextRequest) {
 3. 请直接返回3个回复，每个回复用换行分隔，不要编号
 4. 回复要聪明、不失风度、有说服力`
 
-    const [sweetResponse, argueResponse] = await Promise.all([
-      callDeepseekAPI(sweetPrompt, apiKey, apiUrl, model),
-      callDeepseekAPI(arguePrompt, apiKey, apiUrl, model)
-    ])
+    let responses: GenerateResponse = { sweet: [], argue: [] }
 
-    const sweetReplies = sweetResponse.split('\n').filter((line: string) => line.trim()).slice(0, 3)
-    const argueReplies = argueResponse.split('\n').filter((line: string) => line.trim()).slice(0, 3)
-
-    const responses: GenerateResponse = {
-      sweet: sweetReplies,
-      argue: argueReplies
+    if (responseType === 'sweet') {
+      // 只生成甜蜜回复
+      const sweetResponse = await callDeepseekAPI(sweetPrompt, apiKey, apiUrl, model)
+      responses.sweet = sweetResponse.split('\n').filter((line: string) => line.trim()).slice(0, 3)
+    } else if (responseType === 'argue') {
+      // 只生成犀利反击
+      const argueResponse = await callDeepseekAPI(arguePrompt, apiKey, apiUrl, model)
+      responses.argue = argueResponse.split('\n').filter((line: string) => line.trim()).slice(0, 3)
     }
 
     return NextResponse.json(responses)
